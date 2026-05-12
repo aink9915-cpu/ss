@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VAULT — Money Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@700;800&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --void:#000508;--deep:#030b14;--surface:#060f1e;--glass:rgba(255,255,255,.04);
+  --glass2:rgba(255,255,255,.07);--border:rgba(255,255,255,.08);--border2:rgba(255,255,255,.14);
+  --lime:#b5ff47;--cyan:#00e5ff;--magenta:#ff2d78;--gold:#ffcc00;
+  --text:#e8f4f8;--muted:rgba(232,244,248,.45);--dim:rgba(232,244,248,.2);
+  --font-head:'Syne',sans-serif;--font-body:'Space Grotesk',sans-serif;--font-mono:'JetBrains Mono',monospace;
+  --r8:8px;--r12:12px;--r20:20px;--r32:32px
+}
+
+html,body{height:100%;background:var(--void);color:var(--text);font-family:var(--font-body);overflow-x:hidden}
+
+/* LOADER */
+#loader{position:fixed;inset:0;z-index:9999;background:var(--void);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+#loader.done{animation:loaderOut .8s .2s ease forwards}
+@keyframes loaderOut{to{opacity:0;pointer-events:none;visibility:hidden}}
+
+#rain-canvas{position:absolute;inset:0;pointer-events:none}
+
+.loader-content{position:relative;z-index:2;text-align:center}
+.loader-logo{font-family:var(--font-head);font-size:clamp(48px,10vw,96px);font-weight:800;letter-spacing:-3px;
+  background:linear-gradient(135deg,var(--lime),var(--cyan),var(--lime));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-size:200%;
+  animation:shimmer 2s linear infinite}
+@keyframes shimmer{to{background-position:200%}}
+.loader-sub{font-family:var(--font-mono);font-size:13px;color:var(--muted);letter-spacing:4px;text-transform:uppercase;margin-top:8px;margin-bottom:48px}
+.progress-wrap{width:280px;margin:0 auto}
+.progress-track{height:2px;background:rgba(255,255,255,.1);border-radius:99px;overflow:hidden;margin-bottom:12px;position:relative}
+.progress-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--lime),var(--cyan));border-radius:99px;transition:width .1s linear;box-shadow:0 0 12px var(--lime)}
+.progress-num{font-family:var(--font-mono);font-size:28px;font-weight:300;color:var(--lime);text-align:center}
+
+/* MAIN APP */
+#app{min-height:100vh;opacity:0;transition:opacity .6s .2s ease;padding:0;position:relative}
+#app.show{opacity:1}
+
+/* ANIMATED BG */
+.bg-orbs{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.orb{position:absolute;border-radius:50%;filter:blur(80px);opacity:.18;animation:orbFloat 12s ease-in-out infinite}
+.orb1{width:500px;height:500px;background:var(--lime);top:-200px;left:-150px;animation-delay:0s}
+.orb2{width:400px;height:400px;background:var(--cyan);top:40%;right:-180px;animation-delay:-4s}
+.orb3{width:350px;height:350px;background:var(--magenta);bottom:-150px;left:30%;animation-delay:-8s}
+@keyframes orbFloat{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(30px,-40px) scale(1.05)}66%{transform:translate(-20px,20px) scale(.95)}}
+
+/* GRID BG */
+.bg-grid{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(181,255,71,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(181,255,71,.04) 1px,transparent 1px);
+  background-size:48px 48px}
+
+.wrap{position:relative;z-index:1;max-width:780px;margin:0 auto;padding:24px 20px 60px}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;padding:0 0 32px;flex-wrap:wrap;gap:14px}
+.brand{font-family:var(--font-head);font-size:28px;font-weight:800;letter-spacing:-1px;
+  background:linear-gradient(135deg,var(--lime),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.brand span{font-size:11px;display:block;letter-spacing:3px;text-transform:uppercase;color:var(--muted);-webkit-text-fill-color:var(--muted);font-family:var(--font-mono);font-weight:300;margin-top:-2px}
+
+.date-pill{background:var(--glass);backdrop-filter:blur(12px);border:1px solid var(--border);border-radius:var(--r32);
+  padding:10px 18px;display:flex;align-items:center;gap:10px;font-family:var(--font-mono);font-size:12px}
+.date-dot{width:6px;height:6px;border-radius:50%;background:var(--lime);box-shadow:0 0 8px var(--lime);animation:blink 2s ease infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* HERO BALANCE */
+.hero{background:linear-gradient(135deg,rgba(181,255,71,.06),rgba(0,229,255,.06));
+  border:1px solid var(--border);border-radius:var(--r32);padding:36px;margin-bottom:24px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(181,255,71,.03),transparent);pointer-events:none}
+.hero-label{font-family:var(--font-mono);font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.hero-amount{font-family:var(--font-head);font-size:clamp(42px,8vw,72px);font-weight:800;letter-spacing:-2px;line-height:1;
+  transition:all .4s cubic-bezier(.34,1.56,.64,1)}
+.hero-amount.positive{background:linear-gradient(135deg,var(--lime),#78ff00);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero-amount.negative{background:linear-gradient(135deg,var(--magenta),#ff6b6b);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero-sub{font-size:13px;color:var(--muted);margin-top:10px;font-family:var(--font-mono)}
+
+/* STATS ROW */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px}
+.stat-card{background:var(--glass);backdrop-filter:blur(12px);border:1px solid var(--border);
+  border-radius:var(--r20);padding:20px 22px;position:relative;overflow:hidden;transition:transform .2s,border-color .2s}
+.stat-card:hover{transform:translateY(-2px);border-color:var(--border2)}
+.stat-card::after{content:'';position:absolute;inset:0;opacity:0;transition:opacity .3s;pointer-events:none}
+.stat-card.inc::after{background:radial-gradient(ellipse at top left,rgba(181,255,71,.08),transparent 60%)}
+.stat-card.exp::after{background:radial-gradient(ellipse at top right,rgba(255,45,120,.08),transparent 60%)}
+.stat-card:hover::after{opacity:1}
+.stat-tag{font-family:var(--font-mono);font-size:10px;letter-spacing:2px;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.stat-tag .dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.inc .dot{background:var(--lime);box-shadow:0 0 6px var(--lime)}
+.exp .dot{background:var(--magenta);box-shadow:0 0 6px var(--magenta)}
+.stat-val{font-family:var(--font-head);font-size:clamp(22px,4vw,30px);font-weight:700;transition:all .3s}
+.inc .stat-val{color:var(--lime)}
+.exp .stat-val{color:var(--magenta)}
+.stat-count{font-family:var(--font-mono);font-size:11px;color:var(--dim);margin-top:4px}
+
+/* RATIO BAR */
+.ratio-card{background:var(--glass);border:1px solid var(--border);border-radius:var(--r20);padding:18px 22px;margin-bottom:24px}
+.ratio-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.ratio-title{font-family:var(--font-mono);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.ratio-pct{font-family:var(--font-head);font-size:18px;font-weight:700;color:var(--lime)}
+.ratio-track{height:4px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden}
+.ratio-fill{height:100%;border-radius:99px;transition:width .8s cubic-bezier(.34,1.56,.64,1),background .5s}
+.ratio-labels{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:10px;color:var(--dim);margin-top:8px}
+
+/* TABS */
+.tabs{display:flex;background:var(--glass);border:1px solid var(--border);border-radius:var(--r12);padding:4px;gap:4px;margin-bottom:18px}
+.tab{flex:1;padding:10px 14px;border:none;background:transparent;color:var(--muted);font-family:var(--font-mono);font-size:12px;
+  letter-spacing:1px;text-transform:uppercase;cursor:pointer;border-radius:var(--r8);transition:all .25s;display:flex;align-items:center;justify-content:center;gap:6px}
+.tab svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+.tab.active{background:var(--glass2);color:var(--text);border:1px solid var(--border2);
+  box-shadow:0 0 20px rgba(181,255,71,.1)}
+.tab.active.t-inc{color:var(--lime)}
+.tab.active.t-exp{color:var(--magenta)}
+.tab.active.t-calc{color:var(--cyan)}
+
+/* PANEL */
+.panel{display:none;animation:panelIn .3s ease}
+.panel.active{display:block}
+@keyframes panelIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* INPUT AREA */
+.input-card{background:var(--glass);backdrop-filter:blur(20px);border:1px solid var(--border);border-radius:var(--r20);padding:20px;margin-bottom:16px}
+.input-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-family:var(--font-mono);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.field input,.field select{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:var(--r8);
+  padding:11px 14px;color:var(--text);font-family:var(--font-body);font-size:14px;outline:none;
+  transition:border-color .2s,box-shadow .2s;width:100%}
+.field input:focus,.field select:focus{border-color:rgba(181,255,71,.4);box-shadow:0 0 0 3px rgba(181,255,71,.06)}
+.field select option{background:#060f1e}
+.field.full{grid-column:span 2}
+.add-btn{width:100%;padding:13px;border:none;border-radius:var(--r12);font-family:var(--font-head);font-size:14px;font-weight:700;
+  letter-spacing:1px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .2s;position:relative;overflow:hidden}
+.add-btn::before{content:'';position:absolute;inset:0;background:rgba(255,255,255,.12);transform:translateX(-100%);transition:transform .3s}
+.add-btn:hover::before{transform:translateX(0)}
+.add-btn:active{transform:scale(.98)}
+.add-btn.inc{background:linear-gradient(135deg,rgba(181,255,71,.2),rgba(181,255,71,.1));border:1px solid rgba(181,255,71,.3);color:var(--lime)}
+.add-btn.exp{background:linear-gradient(135deg,rgba(255,45,120,.2),rgba(255,45,120,.1));border:1px solid rgba(255,45,120,.3);color:var(--magenta)}
+
+/* LIST */
+.list-wrap{max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.list-wrap::-webkit-scrollbar{width:3px}
+.list-wrap::-webkit-scrollbar-thumb{background:var(--border2);border-radius:99px}
+.entry{display:flex;align-items:center;gap:12px;background:var(--glass);border:1px solid var(--border);
+  border-radius:var(--r12);padding:12px 14px;animation:entryIn .3s cubic-bezier(.34,1.56,.64,1);
+  transition:border-color .2s,transform .2s}
+.entry:hover{border-color:var(--border2);transform:translateX(2px)}
+@keyframes entryIn{from{opacity:0;transform:scale(.95) translateX(-8px)}to{opacity:1;transform:scale(1) translateX(0)}}
+.entry-emoji{font-size:22px;width:40px;height:40px;border-radius:var(--r8);display:flex;align-items:center;justify-content:center;flex-shrink:0;background:rgba(255,255,255,.04)}
+.entry-body{flex:1;min-width:0}
+.entry-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.entry-meta{font-family:var(--font-mono);font-size:10px;color:var(--dim);margin-top:2px}
+.entry-amt{font-family:var(--font-head);font-size:16px;font-weight:700;flex-shrink:0}
+.entry-amt.inc{color:var(--lime)}
+.entry-amt.exp{color:var(--magenta)}
+.del-btn{width:28px;height:28px;border-radius:50%;background:rgba(255,45,120,.08);border:1px solid rgba(255,45,120,.15);
+  color:rgba(255,45,120,.5);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s;font-size:12px}
+.del-btn:hover{background:rgba(255,45,120,.18);color:var(--magenta);border-color:rgba(255,45,120,.4)}
+.empty-state{text-align:center;padding:40px;color:var(--dim);font-family:var(--font-mono);font-size:12px;letter-spacing:1px}
+.empty-state .empty-icon{font-size:32px;margin-bottom:12px;opacity:.4}
+
+/* CALCULATOR */
+.calc-shell{background:var(--glass);border:1px solid var(--border);border-radius:var(--r20);overflow:hidden}
+.calc-display{padding:24px 22px;background:rgba(0,0,0,.3);border-bottom:1px solid var(--border);text-align:right}
+.calc-expr{font-family:var(--font-mono);font-size:12px;color:var(--muted);min-height:18px;margin-bottom:4px;letter-spacing:1px}
+.calc-num{font-family:var(--font-head);font-size:42px;font-weight:700;color:var(--text);letter-spacing:-1px;word-break:break-all;line-height:1}
+.calc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border)}
+.cb{padding:18px 10px;border:none;background:var(--surface);color:var(--text);font-family:var(--font-mono);font-size:16px;
+  cursor:pointer;transition:background .15s;display:flex;align-items:center;justify-content:center;position:relative}
+.cb:active{transform:scale(.93)}
+.cb:hover{background:var(--glass2)}
+.cb.op{color:var(--cyan);background:rgba(0,229,255,.04)}
+.cb.op:hover{background:rgba(0,229,255,.1)}
+.cb.clr{color:var(--magenta);background:rgba(255,45,120,.04)}
+.cb.clr:hover{background:rgba(255,45,120,.12)}
+.cb.eq{color:#000;background:var(--lime);font-weight:700;grid-column:span 2}
+.cb.eq:hover{background:#c8ff50;box-shadow:0 0 20px rgba(181,255,71,.3)}
+.cb.zero{grid-column:span 2}
+
+/* TOAST */
+.toast{position:fixed;bottom:28px;right:28px;background:rgba(181,255,71,.12);backdrop-filter:blur(12px);
+  border:1px solid rgba(181,255,71,.3);border-radius:var(--r12);padding:10px 18px;
+  font-family:var(--font-mono);font-size:12px;color:var(--lime);letter-spacing:1px;
+  opacity:0;transform:translateY(8px);transition:all .35s;pointer-events:none;z-index:100}
+.toast.show{opacity:1;transform:translateY(0)}
+
+/* GLOW LINES */
+.glow-line{height:1px;background:linear-gradient(90deg,transparent,var(--lime),transparent);opacity:.15;margin:24px 0}
+
+@media(max-width:540px){
+  .stats{grid-template-columns:1fr 1fr}
+  .input-grid{grid-template-columns:1fr}
+  .field.full{grid-column:span 1}
+  .hero-amount{font-size:40px}
+  .calc-num{font-size:32px}
+  .cb{padding:14px 6px;font-size:14px}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div id="loader">
+  <canvas id="rain-canvas"></canvas>
+  <div class="loader-content">
+    <div class="loader-logo">VAULT</div>
+    <div class="loader-sub">money intelligence system</div>
+    <div class="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" id="pbar"></div></div>
+      <div class="progress-num" id="pnum">0%</div>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="bg-orbs">
+    <div class="orb orb1"></div>
+    <div class="orb orb2"></div>
+    <div class="orb orb3"></div>
+  </div>
+  <div class="bg-grid"></div>
+
+  <div class="wrap">
+    <header>
+      <div class="brand">VAULT<span>Money Intelligence</span></div>
+      <div class="date-pill">
+        <div class="date-dot"></div>
+        <span id="today-txt" style="font-family:var(--font-mono);font-size:12px;color:var(--muted)"></span>
+      </div>
+    </header>
+
+    <!-- HERO -->
+    <div class="hero">
+      <div class="hero-label">// ยอดคงเหลือทั้งหมด</div>
+      <div class="hero-amount positive" id="hero-bal">฿0</div>
+      <div class="hero-sub" id="hero-sub">เริ่มเพิ่มรายการแรกของคุณ</div>
+    </div>
+
+    <!-- STATS -->
+    <div class="stats">
+      <div class="stat-card inc">
+        <div class="stat-tag"><span class="dot"></span>รายรับ</div>
+        <div class="stat-val" id="s-inc">฿0</div>
+        <div class="stat-count" id="s-inc-ct">0 รายการ</div>
+      </div>
+      <div class="stat-card exp">
+        <div class="stat-tag"><span class="dot"></span>รายจ่าย</div>
+        <div class="stat-val" id="s-exp">฿0</div>
+        <div class="stat-count" id="s-exp-ct">0 รายการ</div>
+      </div>
+    </div>
+
+    <!-- RATIO -->
+    <div class="ratio-card">
+      <div class="ratio-header">
+        <span class="ratio-title">// อัตราการใช้เงิน</span>
+        <span class="ratio-pct" id="ratio-pct">0%</span>
+      </div>
+      <div class="ratio-track"><div class="ratio-fill" id="ratio-fill" style="width:0%"></div></div>
+      <div class="ratio-labels"><span id="ratio-l">ใช้ไป ฿0</span><span id="ratio-r">เหลือ 100%</span></div>
+    </div>
+
+    <div class="glow-line"></div>
+
+    <!-- TABS -->
+    <div class="tabs">
+      <button class="tab active t-inc" onclick="switchTab('inc')">
+        <svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+        รายรับ
+      </button>
+      <button class="tab t-exp" onclick="switchTab('exp')">
+        <svg viewBox="0 0 24 24"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>
+        รายจ่าย
+      </button>
+      <button class="tab t-calc" onclick="switchTab('calc')">
+        <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/></svg>
+        คำนวณ
+      </button>
+    </div>
+
+    <!-- PANEL INC -->
+    <div class="panel active" id="panel-inc">
+      <div class="input-card">
+        <div class="input-grid">
+          <div class="field full">
+            <label>ชื่อรายการ</label>
+            <input id="inc-name" type="text" placeholder="เช่น เงินเดือน, โบนัส...">
+          </div>
+          <div class="field">
+            <label>จำนวนเงิน (฿)</label>
+            <input id="inc-amt" type="number" placeholder="0.00" min="0" step="any">
+          </div>
+          <div class="field">
+            <label>หมวดหมู่</label>
+            <select id="inc-cat">
+              <option>💼 เงินเดือน</option>
+              <option>🎁 โบนัส</option>
+              <option>🏢 ธุรกิจ</option>
+              <option>📈 การลงทุน</option>
+              <option>🎓 ทุนการศึกษา</option>
+              <option>💰 อื่นๆ</option>
+            </select>
+          </div>
+        </div>
+        <button class="add-btn inc" onclick="addEntry('inc')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          เพิ่มรายรับ
+        </button>
+      </div>
+      <div class="list-wrap" id="list-inc"><div class="empty-state"><div class="empty-icon">📭</div>ยังไม่มีรายรับ</div></div>
+    </div>
+
+    <!-- PANEL EXP -->
+    <div class="panel" id="panel-exp">
+      <div class="input-card">
+        <div class="input-grid">
+          <div class="field full">
+            <label>ชื่อรายการ</label>
+            <input id="exp-name" type="text" placeholder="เช่น ค่าอาหาร, ค่าน้ำมัน...">
+          </div>
+          <div class="field">
+            <label>จำนวนเงิน (฿)</label>
+            <input id="exp-amt" type="number" placeholder="0.00" min="0" step="any">
+          </div>
+          <div class="field">
+            <label>หมวดหมู่</label>
+            <select id="exp-cat">
+              <option>🍜 อาหาร</option>
+              <option>🚗 เดินทาง</option>
+              <option>🏠 ที่พัก</option>
+              <option>💊 สุขภาพ</option>
+              <option>🎬 บันเทิง</option>
+              <option>👗 ช้อปปิ้ง</option>
+              <option>📱 เทคโนโลยี</option>
+              <option>🛍️ อื่นๆ</option>
+            </select>
+          </div>
+        </div>
+        <button class="add-btn exp" onclick="addEntry('exp')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          เพิ่มรายจ่าย
+        </button>
+      </div>
+      <div class="list-wrap" id="list-exp"><div class="empty-state"><div class="empty-icon">📭</div>ยังไม่มีรายจ่าย</div></div>
+    </div>
+
+    <!-- PANEL CALC -->
+    <div class="panel" id="panel-calc">
+      <div class="calc-shell">
+        <div class="calc-display">
+          <div class="calc-expr" id="c-expr"></div>
+          <div class="calc-num" id="c-num">0</div>
+        </div>
+        <div class="calc-grid">
+          <button class="cb clr" onclick="calc('AC')">AC</button>
+          <button class="cb op" onclick="calc('+/-')">±</button>
+          <button class="cb op" onclick="calc('%')">%</button>
+          <button class="cb op" onclick="calc('÷')">÷</button>
+          <button class="cb" onclick="calc('7')">7</button>
+          <button class="cb" onclick="calc('8')">8</button>
+          <button class="cb" onclick="calc('9')">9</button>
+          <button class="cb op" onclick="calc('×')">×</button>
+          <button class="cb" onclick="calc('4')">4</button>
+          <button class="cb" onclick="calc('5')">5</button>
+          <button class="cb" onclick="calc('6')">6</button>
+          <button class="cb op" onclick="calc('-')">−</button>
+          <button class="cb" onclick="calc('1')">1</button>
+          <button class="cb" onclick="calc('2')">2</button>
+          <button class="cb" onclick="calc('3')">3</button>
+          <button class="cb op" onclick="calc('+')">+</button>
+          <button class="cb zero" onclick="calc('0')">0</button>
+          <button class="cb" onclick="calc('.')">.</button>
+          <button class="cb eq" onclick="calc('=')">=</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /wrap -->
+</div><!-- /app -->
+
+<div class="toast" id="toast">✓ &nbsp;บันทึกแล้ว</div>
+
+<script>
+// ─── DATA ──────────────────────────────
+let data = {income:[],expense:[]};
+try{const s=localStorage.getItem('vault_v3');if(s)data=JSON.parse(s);}catch(e){}
+
+const fmt = n => '฿' + parseFloat(n).toLocaleString('th-TH',{minimumFractionDigits:0,maximumFractionDigits:2});
+const daysTH=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัส','ศุกร์','เสาร์'];
+const monthsTH=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+
+function setDate(){
+  const d=new Date();
+  document.getElementById('today-txt').textContent=`วัน${daysTH[d.getDay()]}ที่ ${d.getDate()} ${monthsTH[d.getMonth()]} ${d.getFullYear()+543}`;
+}
+setDate(); setInterval(setDate,60000);
+
+function save(){
+  localStorage.setItem('vault_v3',JSON.stringify(data));
+  const t=document.getElementById('toast');
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2000);
+}
+window.addEventListener('beforeunload',save);
+
+// ─── RENDER ────────────────────────────
+function render(){
+  const inc=data.income.reduce((a,e)=>a+e.amount,0);
+  const exp=data.expense.reduce((a,e)=>a+e.amount,0);
+  const bal=inc-exp;
+
+  document.getElementById('s-inc').textContent=fmt(inc);
+  document.getElementById('s-exp').textContent=fmt(exp);
+  document.getElementById('s-inc-ct').textContent=data.income.length+' รายการ';
+  document.getElementById('s-exp-ct').textContent=data.expense.length+' รายการ';
+
+  const hb=document.getElementById('hero-bal');
+  hb.textContent=fmt(bal);
+  hb.className='hero-amount '+(bal>=0?'positive':'negative');
+
+  const hs=document.getElementById('hero-sub');
+  if(data.income.length===0&&data.expense.length===0) hs.textContent='เริ่มเพิ่มรายการแรกของคุณ';
+  else hs.textContent=bal>=0?`💚 ออมได้ ${fmt(bal)} จากรายรับ ${fmt(inc)}`:`🔴 ติดลบ ${fmt(Math.abs(bal))} จากรายรับ ${fmt(inc)}`;
+
+  const pct=inc>0?Math.min(100,Math.round(exp/inc*100)):0;
+  const rf=document.getElementById('ratio-fill');
+  rf.style.width=pct+'%';
+  rf.style.background=pct>=90?'linear-gradient(90deg,#ff2d78,#ff6b6b)':pct>=60?'linear-gradient(90deg,#ffcc00,#ff9a00)':'linear-gradient(90deg,#b5ff47,#00e5ff)';
+  document.getElementById('ratio-pct').textContent=pct+'%';
+  document.getElementById('ratio-l').textContent='ใช้ไป '+fmt(exp);
+  document.getElementById('ratio-r').textContent='เหลือ '+Math.max(0,100-pct)+'%';
+
+  renderList('inc'); renderList('exp');
+}
+
+function renderList(type){
+  const arr=type==='inc'?data.income:data.expense;
+  const el=document.getElementById('list-'+type);
+  if(!arr.length){el.innerHTML=`<div class="empty-state"><div class="empty-icon">📭</div>ยังไม่มีรายการ</div>`;return;}
+  el.innerHTML=[...arr].reverse().map((e,ri)=>{
+    const i=arr.length-1-ri;
+    return`<div class="entry" id="ent-${type}-${i}">
+      <div class="entry-emoji">${e.cat.split(' ')[0]}</div>
+      <div class="entry-body">
+        <div class="entry-name">${e.name}</div>
+        <div class="entry-meta">${e.cat.slice(e.cat.indexOf(' ')+1)} · ${e.date}</div>
+      </div>
+      <div class="entry-amt ${type}">${type==='inc'?'+':'-'}${fmt(e.amount)}</div>
+      <button class="del-btn" onclick="del('${type}',${i})" aria-label="ลบ">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function addEntry(type){
+  const n=document.getElementById(type+'-name');
+  const a=document.getElementById(type+'-amt');
+  const c=document.getElementById(type+'-cat');
+  const amount=parseFloat(a.value);
+  if(!n.value.trim()||isNaN(amount)||amount<=0){
+    a.style.borderColor='rgba(255,45,120,.6)';
+    setTimeout(()=>a.style.borderColor='',1200);return;
+  }
+  const arr=type==='inc'?data.income:data.expense;
+  arr.push({name:n.value.trim(),amount,cat:c.value,
+    date:new Date().toLocaleDateString('th-TH',{day:'2-digit',month:'short',year:'2-digit'})});
+  n.value='';a.value='';
+  render();save();
+}
+
+function del(type,idx){
+  const el=document.getElementById('ent-'+type+'-'+idx);
+  if(el){el.style.transition='all .25s';el.style.opacity='0';el.style.transform='translateX(20px)';}
+  setTimeout(()=>{
+    const arr=type==='inc'?data.income:data.expense;
+    arr.splice(idx,1);render();save();
+  },240);
+}
+
+// ─── TABS ───────────────────────────────
+function switchTab(t){
+  document.querySelectorAll('.tab').forEach(b=>{b.className='tab t-'+b.dataset.t});
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  const tabEl=document.querySelector(`.tab.t-${t}`);
+  if(tabEl)tabEl.classList.add('active');
+  document.getElementById('panel-'+t).classList.add('active');
+}
+document.querySelectorAll('.tab').forEach(b=>{
+  const m=b.getAttribute('onclick').match(/'(\w+)'/);
+  if(m)b.dataset.t=m[1];
+});
+
+// ─── CALCULATOR ─────────────────────────
+let cCur='0',cPrev='',cOp='',cReset=false;
+function calc(v){
+  if(v==='AC'){cCur='0';cPrev='';cOp='';cReset=false;}
+  else if(v>='0'&&v<='9'||v==='.'){
+    if(cReset){cCur='0';cReset=false;}
+    if(v==='.'&&cCur.includes('.')){}
+    else cCur=cCur==='0'&&v!=='.'?v:cCur+v;
+  }
+  else if(v==='+/-'){cCur=String(-parseFloat(cCur));}
+  else if(v==='%'){cCur=String(parseFloat(cCur)/100);}
+  else if(['+','-','×','÷'].includes(v)){
+    if(cOp&&!cReset){
+      const a=parseFloat(cPrev),b=parseFloat(cCur);
+      cCur=String(cOp==='+'?a+b:cOp==='-'?a-b:cOp==='×'?a*b:b!==0?a/b:'Err');
+    }
+    cPrev=cCur;cOp=v;cReset=true;
+    document.getElementById('c-expr').textContent=cPrev+' '+v;
+  }
+  else if(v==='='){
+    if(cOp){
+      const a=parseFloat(cPrev),b=parseFloat(cCur);
+      document.getElementById('c-expr').textContent=cPrev+' '+cOp+' '+cCur+' =';
+      cCur=String(cOp==='+'?a+b:cOp==='-'?a-b:cOp==='×'?a*b:b!==0?a/b:'Err');
+      cOp='';cPrev='';cReset=true;
+    }
+  }
+  const n=parseFloat(cCur);
+  document.getElementById('c-num').textContent=isNaN(n)?cCur:n.toLocaleString('th-TH',{maximumFractionDigits:8});
+}
+
+// ─── LOADER + COIN RAIN ─────────────────
+(function(){
+  const canvas=document.getElementById('rain-canvas');
+  const ctx=canvas.getContext('2d');
+  const COINS=['💵','💴','🪙','💸','💶','💷','🏦','💰'];
+  let coins=[],pct=0,done=false;
+
+  function resize(){canvas.width=innerWidth;canvas.height=innerHeight;}
+  resize();window.addEventListener('resize',resize);
+
+  function spawn(){
+    if(done)return;
+    coins.push({x:Math.random()*canvas.width,y:-40,vy:2+Math.random()*3,vx:(Math.random()-.5)*1.2,
+      rot:Math.random()*360,rotV:(Math.random()-.5)*6,size:18+Math.random()*14,
+      em:COINS[Math.floor(Math.random()*COINS.length)],life:1});
+  }
+
+  function frame(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    coins=coins.filter(c=>c.y<canvas.height+60&&c.life>0);
+    coins.forEach(c=>{
+      c.y+=c.vy;c.x+=c.vx;c.rot+=c.rotV;c.vy+=.04;
+      ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.rot*Math.PI/180);
+      ctx.globalAlpha=Math.min(1,c.life);ctx.font=c.size+'px serif';
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(c.em,0,0);
+      ctx.restore();
+    });
+    requestAnimationFrame(frame);
+  }
+  frame();
+
+  const spawnI=setInterval(spawn,60);
+  const pb=document.getElementById('pbar');
+  const pn=document.getElementById('pnum');
+  const iv=setInterval(()=>{
+    pct+=Math.random()*2.5+.5;
+    if(pct>=100){pct=100;clearInterval(iv);clearInterval(spawnI);
+      setTimeout(()=>{
+        done=true;
+        document.getElementById('loader').classList.add('done');
+        document.getElementById('app').classList.add('show');
+      },350);
+    }
+    pb.style.width=pct+'%';
+    pn.textContent=Math.floor(pct)+'%';
+  },60);
+})();
+
+render();
+</script>
+</body>
+</html>
